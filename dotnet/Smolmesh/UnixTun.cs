@@ -38,6 +38,9 @@ internal sealed class UnixTun : ITun
                 info.AsSpan(0, 4).CopyTo(address.AsSpan(4));
                 // sc_unit=0 asks the kernel to allocate an available utun.
                 if (Native.connect(fd, address, 32) < 0) throw Error("Connecting utun control");
+                // UTUN_OPT_MAX_PENDING_PACKETS: by default one packet waits to be read and the rest of a burst is dropped.
+                int pending = 256;
+                if (Native.setsockopt(fd, 2, 16, ref pending, 4) < 0) Log.Warning("Cannot raise the utun's pending packet limit");
                 byte[] interfaceName = new byte[64];
                 uint size = (uint)interfaceName.Length;
                 if (Native.getsockopt(fd, 2, 2, interfaceName, ref size) < 0) throw Error("UTUN_OPT_IFNAME");
@@ -202,6 +205,7 @@ internal sealed class UnixTun : ITun
             nint pad0, nint pad1, nint pad2, nint pad3, nint pad4, nint pad5, int arg);
         [DllImport("libc", SetLastError = true)] internal static extern int connect(int fd, byte[] address, uint length);
         [DllImport("libc", SetLastError = true)] internal static extern int getsockopt(int fd, int level, int option, byte[] value, ref uint length);
+        [DllImport("libc", SetLastError = true)] internal static extern int setsockopt(int fd, int level, int option, ref int value, uint length);
         [DllImport("libc", SetLastError = true)] internal static extern int poll(ref PollFd fds, uint count, int timeout);
         [DllImport("libc", SetLastError = true)] internal static extern nint read(int fd, byte[] data, nuint count);
         [DllImport("libc", SetLastError = true)] internal static extern nint write(int fd, ref byte data, nuint count);
